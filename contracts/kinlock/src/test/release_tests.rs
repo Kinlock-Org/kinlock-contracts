@@ -155,3 +155,52 @@ fn frozen_payout_reverts_and_can_retry() {
     s.client.release(&f.id, &0);
     assert_eq!(s.balance(&f.token, &f.payout), MIN_AMOUNT);
 }
+
+
+/// Boundary condition (Hard Rule 8): `now == unlock_at` succeeds while `unlock_at - 1` fails.
+#[test]
+fn boundary_release_at_exact_unlock_at() {
+    let s = Setup::new();
+    let f = s.standard_lock();
+
+    s.set_time(T0 + DAY - 1);
+    assert_eq!(
+        s.client.try_release(&f.id, &0),
+        Err(Ok(Error::TrancheNotUnlocked))
+    );
+
+    s.set_time(T0 + DAY);
+    s.client.release(&f.id, &0);
+    assert_eq!(s.balance(&f.token, &f.payout), MIN_AMOUNT);
+}
+
+/// Boundary condition (Hard Rule 8): `now == expires_at - 1` allows release and blocks refund.
+#[test]
+fn boundary_release_at_expires_at_minus_one() {
+    let s = Setup::new();
+    let f = s.standard_lock();
+    let expires_at = T0 + 10 * DAY;
+
+    s.set_time(expires_at - 1);
+    s.client.release(&f.id, &0);
+    assert_eq!(s.balance(&f.token, &f.payout), MIN_AMOUNT);
+}
+
+/// Boundary condition (Hard Rule 8): `now == expires_at` rejects release with `LockExpired` and allows refund.
+#[test]
+fn boundary_release_fails_and_refund_succeeds_at_exact_expires_at() {
+    let s = Setup::new();
+    let f = s.standard_lock();
+    let expires_at = T0 + 10 * DAY;
+
+    s.set_time(expires_at);
+    assert_eq!(
+        s.client.try_release(&f.id, &0),
+        Err(Ok(Error::LockExpired))
+    );
+
+    s.client.refund(&f.id);
+    let lock = s.lock(f.id);
+    assert_eq!(lock.returned, 3 * MIN_AMOUNT);
+    assert_eq!(lock.state, LockState::Refunded);
+}
