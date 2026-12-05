@@ -26,6 +26,10 @@ pub enum DataKey {
     Lock(u64),
     /// Instance -> u32. Storage layout version (`constants::STORAGE_VERSION`).
     StorageVersion,
+    /// Instance -> BytesN<32>. A proposed upgrade waiting out its timelock.
+    PendingUpgradeHash,
+    /// Instance -> u64. Ledger timestamp from which the pending upgrade may run.
+    PendingUpgradeReadyAt,
 }
 
 /// Approximate number of ledgers in `secs`, saturating at `u32::MAX`.
@@ -82,6 +86,34 @@ pub fn extend_lock_ttl_until(env: &Env, lock_id: u64, until: u64) -> Result<(), 
 /// Release and refund read the payee, so it must live at least as long as its locks.
 pub fn extend_payee_ttl_until(env: &Env, payee_id: &BytesN<32>, until: u64) -> Result<(), Error> {
     extend_persistent_until(env, &DataKey::Payee(payee_id.clone()), until)
+}
+
+/// The pending upgrade's hash and the time it becomes applicable, if one is waiting.
+pub fn read_pending_upgrade(env: &Env) -> Option<(BytesN<32>, u64)> {
+    let hash = env.storage().instance().get(&DataKey::PendingUpgradeHash)?;
+    let ready_at = env
+        .storage()
+        .instance()
+        .get(&DataKey::PendingUpgradeReadyAt)?;
+    Some((hash, ready_at))
+}
+
+pub fn write_pending_upgrade(env: &Env, hash: &BytesN<32>, ready_at: u64) {
+    env.storage()
+        .instance()
+        .set(&DataKey::PendingUpgradeHash, hash);
+    env.storage()
+        .instance()
+        .set(&DataKey::PendingUpgradeReadyAt, &ready_at);
+}
+
+pub fn clear_pending_upgrade(env: &Env) {
+    env.storage()
+        .instance()
+        .remove(&DataKey::PendingUpgradeHash);
+    env.storage()
+        .instance()
+        .remove(&DataKey::PendingUpgradeReadyAt);
 }
 
 pub fn read_config(env: &Env) -> Result<Config, Error> {

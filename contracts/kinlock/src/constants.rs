@@ -22,6 +22,10 @@ pub const SUSPENSION_REFUND_GRACE_SECS: u64 = 14 * 24 * 60 * 60;
 /// Extra TTL kept beyond `expires_at` so senders can still refund after expiry (seconds).
 pub const TTL_GRACE_SECS: u64 = 30 * 24 * 60 * 60;
 
+/// Delay between an admin's `propose_upgrade` and the moment `upgrade` may apply it
+/// (seconds). Long enough for users to see the proposal and exit before new code runs.
+pub const UPGRADE_TIMELOCK_SECS: u64 = 7 * 24 * 60 * 60;
+
 /// Approximate ledger close time used to convert seconds to TTL ledgers.
 /// Unverified: confirm against current network settings in M0-08.
 pub const APPROX_LEDGER_CLOSE_SECS: u64 = 5;
