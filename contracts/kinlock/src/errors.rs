@@ -23,6 +23,10 @@ pub enum Error {
     NotVouchingAttester = 4,
     /// InvalidCap: caps must be at least the minimum lock amount, and the per-lock cap can't exceed the global cap.
     InvalidCap = 5,
+    /// UpgradeNotProposed: no upgrade proposal matches this code hash (propose it first).
+    UpgradeNotProposed = 6,
+    /// UpgradeTimelockActive: the upgrade proposal's timelock hasn't elapsed yet.
+    UpgradeTimelockActive = 7,
     // Registry
     /// PayeeAlreadyExists: a payee with this ID is already registered.
     PayeeAlreadyExists = 10,

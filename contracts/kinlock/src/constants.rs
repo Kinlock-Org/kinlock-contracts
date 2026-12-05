@@ -11,9 +11,11 @@ pub const MIN_AMOUNT: i128 = 10_000_000;
 pub const MIN_EXPIRY_AHEAD_SECS: u64 = 60 * 60;
 
 /// Maximum lock lifetime (seconds). A lock must stay in storage until `expires_at +
-/// TTL_GRACE_SECS`, and the network's max entry TTL bounds that. Testnet on 2026-10-05:
-/// 3,110,400 ledgers (180 days at 5 s); a contract can extend to at most one ledger less.
-/// 149 + 30 days fits with about a day of margin; 150 + 30 does not (DEC-07, ADR-0020).
+/// TTL_GRACE_SECS`, and the network's max entry TTL bounds that. Verified on testnet
+/// 2026-12-05 (`stellar network settings`, protocol 30): max_entry_ttl = 3,110,400 ledgers
+/// and a 5,000 ms target ledger close, i.e. 180 days at 5 s; a contract can extend to at
+/// most one ledger less. 149 + 30 days fits with about a day of margin; 150 + 30 does not
+/// (DEC-07, ADR-0020).
 pub const MAX_LOCK_DURATION_SECS: u64 = 149 * 24 * 60 * 60;
 
 /// After a payee is Suspended, the sender may refund once this much time has passed (seconds).
@@ -22,8 +24,13 @@ pub const SUSPENSION_REFUND_GRACE_SECS: u64 = 14 * 24 * 60 * 60;
 /// Extra TTL kept beyond `expires_at` so senders can still refund after expiry (seconds).
 pub const TTL_GRACE_SECS: u64 = 30 * 24 * 60 * 60;
 
-/// Approximate ledger close time used to convert seconds to TTL ledgers.
-/// Unverified: confirm against current network settings in M0-08.
+/// Delay between an admin's `propose_upgrade` and the moment `upgrade` may apply it
+/// (seconds). Long enough for users to see the proposal and exit before new code runs.
+pub const UPGRADE_TIMELOCK_SECS: u64 = 7 * 24 * 60 * 60;
+
+/// Ledger close time used to convert seconds to TTL ledgers. Verified on testnet
+/// 2026-12-05 (`stellar network settings`): `ledger_target_close_time_milliseconds` is
+/// 5,000. Re-check before mainnet; TTL math depends on it.
 pub const APPROX_LEDGER_CLOSE_SECS: u64 = 5;
 
 /// Long-lived entries (config, attesters, tokens, payees) are extended to the network's

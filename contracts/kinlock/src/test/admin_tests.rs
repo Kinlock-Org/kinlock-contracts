@@ -4,8 +4,8 @@ use super::Setup;
 use crate::constants::{MIN_AMOUNT, STORAGE_VERSION};
 use crate::errors::Error;
 use crate::storage;
-use soroban_sdk::testutils::Address as _;
-use soroban_sdk::Address;
+use soroban_sdk::testutils::{Address as _, MockAuth, MockAuthInvoke};
+use soroban_sdk::{Address, IntoVal};
 
 #[test]
 fn constructor_sets_initial_config() {
@@ -104,6 +104,37 @@ fn constructor_writes_storage_version() {
         .env
         .as_contract(&s.client.address, || storage::read_storage_version(&s.env));
     assert_eq!(v, Some(STORAGE_VERSION));
+}
+
+#[test]
+fn set_admin_rotates_the_admin() {
+    let s = Setup::new();
+    let next = Address::generate(&s.env);
+    s.client.set_admin(&next);
+    assert_eq!(s.config().admin, next);
+    assert_ne!(s.config().admin, s.admin);
+}
+
+#[test]
+fn set_admin_requires_the_current_admin() {
+    let s = Setup::with_auths(false);
+    let next = Address::generate(&s.env);
+    let intruder = Address::generate(&s.env);
+    let invoke = MockAuthInvoke {
+        contract: &s.client.address,
+        fn_name: "set_admin",
+        args: (next.clone(),).into_val(&s.env),
+        sub_invokes: &[],
+    };
+    let result = s
+        .client
+        .mock_auths(&[MockAuth {
+            address: &intruder,
+            invoke: &invoke,
+        }])
+        .try_set_admin(&next);
+    assert!(matches!(result, Err(Err(_))));
+    assert_eq!(s.config().admin, s.admin);
 }
 
 /// Every entry point that needs the config fails cleanly if it's missing.

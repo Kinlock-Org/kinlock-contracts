@@ -59,6 +59,19 @@ impl Kinlock {
         admin::set_caps(&env, max_lock_amount, max_total_locked)
     }
 
+    pub fn set_admin(env: Env, new_admin: Address) -> Result<(), Error> {
+        admin::set_admin(&env, &new_admin)
+    }
+
+    /// Records the code hash and starts the upgrade timelock (see `upgrade`).
+    pub fn propose_upgrade(env: Env, new_wasm_hash: BytesN<32>) -> Result<(), Error> {
+        admin::propose_upgrade(&env, &new_wasm_hash)
+    }
+
+    pub fn cancel_upgrade(env: Env) -> Result<(), Error> {
+        admin::cancel_upgrade(&env)
+    }
+
     pub fn upgrade(env: Env, new_wasm_hash: BytesN<32>) -> Result<(), Error> {
         admin::upgrade(&env, &new_wasm_hash)
     }
