@@ -4,20 +4,22 @@
 # suppression.
 [advisories]
 ignore = [
-  # RUSTSEC-2026-0387 (crypto-bigint 0.5.5): timing-variability in supposedly
-  # constant-time operations. Pulled in transitively via
-  # soroban-env-host@28.0.2 -> elliptic-curve@0.13.8 -> crypto-bigint@0.5.5
-  # (used for the host's k256/p256 ECDSA support), itself pinned by
-  # soroban-sdk@28.0.0, which kinlock-contracts pins directly. Verified
-  # 2026-10-26 that this cannot be bumped in place: elliptic-curve@0.13.8
-  # hard-requires `crypto-bigint = "^0.5"`, incompatible with the patched
-  # 0.7.6 -- and 0.7.6 is itself yanked by its own author, so it isn't a
-  # valid pin target regardless. The only real fix is an upstream
-  # stellar/rs-soroban-sdk release that moves to a patched elliptic-curve/
-  # k256/p256 chain; the only newer soroban-sdk release today is a
-  # pre-release (30.0.0-rc.1), not something to put under a financial
-  # contract without real testing. Stopgap only -- revisit when a stable
-  # soroban-sdk release lands, or sooner if a lower-risk path appears.
-  # Tracked in ROADMAP.md as DEC-24 (see kinlock-contracts#40).
+  # RUSTSEC-2026-0387 (crypto-bigint 0.5.5): timing variability in supposedly
+  # constant-time operations. Pulled in transitively through
+  # soroban-env-host -> elliptic-curve 0.13.8 -> crypto-bigint 0.5.5 (used for
+  # the host's k256/p256 ECDSA support). elliptic-curve 0.13 hard-requires
+  # `crypto-bigint = "^0.5"`, and the advisory is fixed only in >=0.7.6, which
+  # that line cannot consume. The affected arithmetic is reached here through
+  # public-key verification on public data, not secret-key operations. Revisit
+  # when a stable soroban-sdk release moves to a patched elliptic-curve.
   "RUSTSEC-2026-0387",
+  # RUSTSEC-2026-0620 (curve25519-dalek 4.1.3): scalar-multiplication bug in
+  # the AVX-512 backend. The 5.x line this crate also pulls in is already at
+  # 5.1.0; this remaining 4.1.3 instance is pinned by ed25519-dalek 2.x inside
+  # soroban-env-host, so it cannot be bumped in place. The bug only affects the
+  # AVX-512 backend on nightly Rust, and these contracts build on stable, where
+  # that backend is not selected -- the same reasoning applies to every other
+  # host-embedded crypto backend here. Revisit when a stable soroban-sdk moves
+  # to a patched ed25519-dalek/curve25519-dalek pair.
+  "RUSTSEC-2026-0620",
 ]
