@@ -14,6 +14,8 @@ env:
 jobs:
   publish:
     runs-on: ubuntu-latest
+    # Release approvals live in the protected `release` environment (required reviewers).
+    environment: release
     permissions:
       contents: write # create the GitHub Release; scoped to this job only, not the whole workflow
     steps:

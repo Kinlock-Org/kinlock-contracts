@@ -40,6 +40,25 @@ esac
 command -v stellar >/dev/null || die "stellar CLI not found"
 command -v jq >/dev/null || die "jq not found"
 
+# Caps are required: `initialize` starts unlimited, so a deploy that forgets `set_caps`
+# would ship without the second line of defense (per-lock and global caps).
+[[ "${KINLOCK_MAX_LOCK_AMOUNT:-}" =~ ^[1-9][0-9]*$ ]] ||
+  die "set KINLOCK_MAX_LOCK_AMOUNT to the per-lock cap (positive integer, base units)"
+[[ "${KINLOCK_MAX_TOTAL_LOCKED:-}" =~ ^[1-9][0-9]*$ ]] ||
+  die "set KINLOCK_MAX_TOTAL_LOCKED to the global cap (positive integer, base units)"
+(( KINLOCK_MAX_LOCK_AMOUNT <= KINLOCK_MAX_TOTAL_LOCKED )) ||
+  die "per-lock cap must not exceed the global cap"
+(( KINLOCK_MAX_LOCK_AMOUNT < 170141183460469231731687303715884105727 )) ||
+  die "per-lock cap must be below i128::MAX"
+
+# One source of truth for the admin: a recorded deployment for this network must
+# carry the same address, or the intended multisig is not the actual admin.
+if [[ -f "deployments/$NETWORK.json" ]]; then
+  RECORDED_ADMIN="$(jq -r .admin "deployments/$NETWORK.json")"
+  [[ "$RECORDED_ADMIN" == "$KINLOCK_ADMIN" ]] ||
+    die "KINLOCK_ADMIN $KINLOCK_ADMIN != recorded admin $RECORDED_ADMIN in deployments/$NETWORK.json"
+fi
+
 WASM="target/wasm32v1-none/release/kinlock.wasm"
 echo "deploy: building" >&2
 stellar contract build >&2
@@ -61,6 +80,13 @@ CONTRACT_ID="$(stellar contract deploy --wasm-hash "$WASM_HASH" \
   --source-account "$STELLAR_ACCOUNT" --network "$NETWORK" \
   -- --admin "$KINLOCK_ADMIN")"
 [[ "$CONTRACT_ID" =~ ^C[A-Z2-7]{55}$ ]] || die "unexpected contract id from deploy: $CONTRACT_ID"
+
+echo "deploy: setting caps ($KINLOCK_MAX_LOCK_AMOUNT per lock, $KINLOCK_MAX_TOTAL_LOCKED total)" >&2
+stellar contract invoke --id "$CONTRACT_ID" \
+  --source-account "$STELLAR_ACCOUNT" --network "$NETWORK" \
+  -- set_caps \
+  --max_lock_amount "$KINLOCK_MAX_LOCK_AMOUNT" \
+  --max_total_locked "$KINLOCK_MAX_TOTAL_LOCKED" >/dev/null
 
 mkdir -p deployments
 jq -n \

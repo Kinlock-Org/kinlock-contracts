@@ -3,7 +3,7 @@
 //! Hard rule: nothing here may move, freeze, or redirect funds in existing locks.
 //! Pause and allowlist changes gate `create_lock` only.
 
-use crate::constants::MIN_AMOUNT;
+use crate::constants::{MIN_AMOUNT, UPGRADE_TIMELOCK_SECS};
 use crate::errors::Error;
 use crate::storage;
 use crate::types::Config;
@@ -31,6 +31,16 @@ fn require_admin(env: &Env) -> Result<Config, Error> {
     config.admin.require_auth();
     storage::extend_instance_ttl(env);
     Ok(config)
+}
+
+/// Rotates the admin. Requires the current admin's authorization, so a leaked key can't
+/// be replaced silently; the new admin controls everything from the next call on, including
+/// `propose_upgrade`.
+pub fn set_admin(env: &Env, new_admin: &Address) -> Result<(), Error> {
+    let mut config = require_admin(env)?;
+    config.admin = new_admin.clone();
+    storage::write_config(env, &config);
+    Ok(())
 }
 
 pub fn add_attester(env: &Env, attester: &Address) -> Result<(), Error> {
@@ -80,10 +90,42 @@ pub fn set_caps(env: &Env, max_lock_amount: i128, max_total_locked: i128) -> Res
     Ok(())
 }
 
-/// Multisig now; timelock before mainnet (X-07).
+/// First step of an upgrade: records the hash and starts the timelock. The admin can
+/// propose a new hash later, which restarts the timelock.
+pub fn propose_upgrade(env: &Env, new_wasm_hash: &BytesN<32>) -> Result<(), Error> {
+    require_admin(env)?;
+    storage::write_pending_upgrade(
+        env,
+        new_wasm_hash,
+        env.ledger()
+            .timestamp()
+            .saturating_add(UPGRADE_TIMELOCK_SECS),
+    );
+    Ok(())
+}
+
+/// Drops the pending proposal, if any. Nothing changes until a new `propose_upgrade`.
+pub fn cancel_upgrade(env: &Env) -> Result<(), Error> {
+    require_admin(env)?;
+    storage::clear_pending_upgrade(env);
+    Ok(())
+}
+
+/// Second step: applies the code hash a previous `propose_upgrade` recorded, but only
+/// after its timelock. A phished or leaked admin key therefore can't swap the code in one
+/// transaction; users see the proposal for a week first.
 pub fn upgrade(env: &Env, new_wasm_hash: &BytesN<32>) -> Result<(), Error> {
     require_admin(env)?;
+    let (proposed, ready_at) =
+        storage::read_pending_upgrade(env).ok_or(Error::UpgradeNotProposed)?;
+    if proposed != *new_wasm_hash {
+        return Err(Error::UpgradeNotProposed);
+    }
+    if env.ledger().timestamp() < ready_at {
+        return Err(Error::UpgradeTimelockActive);
+    }
     env.deployer()
         .update_current_contract(ContractExecutable::Wasm(new_wasm_hash.clone()));
+    storage::clear_pending_upgrade(env);
     Ok(())
 }
